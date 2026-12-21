@@ -1,12 +1,16 @@
 # WinKit
 
-**一个可以持续添加实用小功能的 Windows 桌面工具箱。** 首版提供 NUL 文件清理：在指定文件夹中查找资源管理器难以正常删除的真实 `nul` 文件，经用户勾选和确认后永久删除。
+**一个可以持续添加实用小功能的 Windows 桌面工具箱。** 支持安全清理 NUL 文件，以及检测和调整蓝牙绝对音量。
 
 技术栈：**C# / .NET 10 LTS / WPF**，Windows 10/11 x64。无第三方运行时包、无需账号、离线运行、默认普通用户权限。
 
 ## 使用
 
 运行发布目录中的 `WinKit.exe`，无需安装 .NET。
+
+### NUL 文件清理
+
+在指定文件夹查找资源管理器难以正常删除的真实 `nul` 文件：
 
 1. 输入/粘贴文件夹路径，或点击 **浏览…** 打开系统文件夹选择对话框。
 2. **开始扫描**，递归检查子目录。后台扫描可取消，不修改文件。
@@ -16,6 +20,16 @@
 
 > **删除不经过回收站，无法通过本工具撤销。** 仅处理精确名字 `nul` 的普通文件（忽略大小写），不处理 `null`、`nul.txt`、名为 `nul` 的目录或其他保留设备名称。不会自动提权、解除占用或清除只读属性。
 
+### 蓝牙音量修复
+
+从 **音频工具 → 蓝牙音量修复** 进入。适用于部分蓝牙耳机在 Windows 最低几档无声、调高一档又太响的情况；没有固定的百分比阈值。
+
+1. 打开页面或点击 **刷新检测**，只读检查蓝牙绝对音量。已经禁用时无需再应用。
+2. 如果需要修改，请手动以管理员身份运行 WinKit，点击 **禁用绝对音量** 并确认。WinKit 会先保存原值，修改后请手动重启 Windows，再试音。
+3. 需要撤销时，在管理员模式点击 **恢复原设置** 并确认。原值不存在就移除该值，原值为 `DWORD 0` 就恢复为 `0`。没有 WinKit 备份时不会猜测原值。
+
+这是整台电脑的设置，不只影响当前耳机；禁用后 Windows 与耳机的音量可能需要分开调节。检测显示的是注册表状态，不表示已验证耳机能出声。背景与手动操作可参考 [华为 Windows 11 支持说明](https://consumer.huawei.com/cn/support/content/zh-cn16082801/)。
+
 ## 界面和扩展
 
 左侧工具导航，右侧各工具独立工作区；公共入口包含 **操作记录** 和 **设置**。顶部可随时切换 **浅色 / 夜间主题**，也可在设置页选择夜间主题；立即生效并记住选择，不影响扫描结果和勾选状态。设置还可选择是否记住上次文件夹，并查看本机日志位置。已有工具按实际分类展示，不放空的“敬请期待”。
@@ -24,13 +38,13 @@
 
 配置和记录默认位于 `%LOCALAPPDATA%\WinKit`，仅保存在本机。
 
-- [`src/WinKit.Core/`](src/WinKit.Core/)：原生安全文件操作，不依赖 WPF。
-- [`src/WinKit.Desktop/`](src/WinKit.Desktop/)：应用外壳、工具注册、视图/视图模型和公共桌面服务。
-- [`tests/WinKit.Core.Tests/`](tests/WinKit.Core.Tests/)：真实 Windows 文件回归测试。
-- [`tests/WinKit.Desktop.Tests/`](tests/WinKit.Desktop.Tests/)：UI Automation 操作实际窗口和确认框。
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)：分层、添加工具和安全约束。
-- [`docs/VALIDATION.md`](docs/VALIDATION.md)：验证方式及已知边界。
-- [`docs/PUBLISHING.md`](docs/PUBLISHING.md)：公开推送检查、敏感信息处理与忽略范围。
+- [核心](<src/WinKit.Core/>)：不依赖 WPF 的 NUL 文件与蓝牙设置操作。
+- [桌面应用](<src/WinKit.Desktop/>)：应用外壳、工具注册、视图/视图模型和公共桌面服务。
+- [核心回归](<tests/WinKit.Core.Tests/>)：真实 Windows 临时目录文件回归与隔离的状态机测试。
+- [桌面自动化](<tests/WinKit.Desktop.Tests/>)：UI Automation 操作实际窗口和确认框。
+- [架构说明](<docs/ARCHITECTURE.md>)：分层、添加工具和安全约束。
+- [验证说明](<docs/VALIDATION.md>)：验证方式及已知边界。
+- [发布说明](<docs/PUBLISHING.md>)：公开推送检查、敏感信息处理与忽略范围。
 
 ## 开发与编译
 

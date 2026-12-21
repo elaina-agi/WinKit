@@ -11,6 +11,7 @@ public interface IDesktopDialogs
 {
     string? BrowseFolder(string currentPath);
     bool ConfirmPermanentDelete(int count, string rootPath);
+    bool ConfirmRegistryChange(string title, string message);
     void ShowMessage(string title, string message);
     void ShowScanIssues(IReadOnlyList<ScanIssue> issues, int skippedReparsePoints, bool cancelled);
     bool CopyText(string text);
@@ -31,6 +32,10 @@ public sealed class DesktopDialogs : IDesktopDialogs
     public bool ConfirmPermanentDelete(int count, string rootPath) => MessageBox.Show(Owner!,
         $"即将永久删除已勾选的 {count} 个 NUL 文件。\n\n扫描范围：{rootPath}\n\n不经过回收站，无法通过本工具撤销。删除前会再次核对文件身份和路径安全。\n\n确定继续吗？",
         "确认永久删除", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+
+    public bool ConfirmRegistryChange(string title, string message) =>
+        MessageBox.Show(Owner!, message, title, MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            MessageBoxResult.No) == MessageBoxResult.Yes;
 
     public void ShowMessage(string title, string message) =>
         MessageBox.Show(Owner!, message, title, MessageBoxButton.OK, MessageBoxImage.Information);

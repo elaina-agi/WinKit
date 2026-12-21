@@ -117,6 +117,7 @@ internal static class Program
             Invoke("NavSettings");
             Invoke("NavNulCleanup");
             Assert(!Control("DeleteSelected").Current.IsEnabled, "Tool state survives navigation");
+            CheckBluetoothAudio();
 
             ((WindowPattern)_window.GetCurrentPattern(WindowPattern.Pattern)).Close();
             Assert(_app.WaitForExit(10000), "Window closes cleanly");
@@ -132,7 +133,7 @@ internal static class Program
             Assert(GetToggles(Control("Results")).Length == 0 && !Control("DeleteSelected").Current.IsEnabled, "Restart restores theme only, not scan or selection");
             ((WindowPattern)_window.GetCurrentPattern(WindowPattern.Pattern)).Close();
             Assert(_app.WaitForExit(10000) && _app.ExitCode == 0, "Restarted application closes cleanly");
-            Console.WriteLine($"PASS: {_assertions} desktop assertions, real UI confirmation and permanent deletion.");
+            Console.WriteLine($"PASS: {_assertions} desktop assertions; real NUL deletion and isolated Bluetooth flows.");
             return 0;
         }
         catch (Exception ex)
@@ -158,16 +159,53 @@ internal static class Program
         grid.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox))
             .Cast<AutomationElement>().Where(x => x.Current.IsEnabled).ToArray();
 
+    private static void CheckBluetoothAudio()
+    {
+        Invoke("NavBluetoothAudio");
+        WaitUntil(() => BluetoothStatusIs("使用 Windows 默认设置") && Control("BluetoothDisable").Current.IsEnabled, "Bluetooth read-only detection completes");
+        Assert(!Control("BluetoothRestore").Current.IsEnabled, "No Bluetooth restore before a WinKit change");
+        Invoke("BluetoothRefresh");
+        WaitUntil(() => Control("BluetoothRefresh").Current.IsEnabled, "Bluetooth manual refresh completes");
+        Assert(BluetoothStatusIs("使用 Windows 默认设置"), "Refresh preserves the simulated unset Bluetooth value");
+
+        ConfirmAction("BluetoothDisable", "确认禁用蓝牙绝对音量", yes: false);
+        WaitUntil(() => BluetoothOperationContains("未修改设置"), "Bluetooth fix cancellation is shown");
+        Assert(BluetoothStatusIs("使用 Windows 默认设置"), "Cancelling Bluetooth fix does not change the setting");
+        ConfirmAction("BluetoothDisable", "确认禁用蓝牙绝对音量", yes: true);
+        WaitUntil(() => BluetoothStatusIs("蓝牙绝对音量已禁用") && Control("BluetoothRestore").Current.IsEnabled, "confirmed Bluetooth fix completes");
+        Assert(!Control("BluetoothDisable").Current.IsEnabled && BluetoothOperationContains("重启 Windows"), "Applied Bluetooth fix shows restart guidance and cannot be repeated");
+        Invoke("NavSettings");
+        Invoke("NavBluetoothAudio");
+        WaitUntil(() => BluetoothStatusIs("蓝牙绝对音量已禁用") && Control("BluetoothRestore").Current.IsEnabled, "Bluetooth state survives navigation");
+
+        ConfirmAction("BluetoothRestore", "确认恢复蓝牙设置", yes: false);
+        WaitUntil(() => BluetoothOperationContains("未修改设置"), "Bluetooth restore cancellation is shown");
+        Assert(BluetoothStatusIs("蓝牙绝对音量已禁用"), "Cancelling Bluetooth restore keeps the change");
+        ConfirmAction("BluetoothRestore", "确认恢复蓝牙设置", yes: true);
+        WaitUntil(() => BluetoothStatusIs("使用 Windows 默认设置") && Control("BluetoothDisable").Current.IsEnabled, "confirmed Bluetooth restore completes");
+        Assert(!Control("BluetoothRestore").Current.IsEnabled && BluetoothOperationContains("已恢复原设置"), "Restore returns to the missing value and removes the backup");
+    }
+
+    private static bool BluetoothStatusIs(string status) => FindControl("BluetoothStatus")?.Current.Name == status;
+    private static bool BluetoothOperationContains(string text) =>
+        FindControl("BluetoothOperation")?.Current.Name.Contains(text, StringComparison.Ordinal) == true;
+
     private static void ConfirmDelete(bool yes)
     {
-        var control = Control("DeleteSelected");
+        ConfirmAction("DeleteSelected", "确认永久删除", yes);
+        WaitUntil(() => Control("Scan").Current.IsEnabled, "delete completes");
+    }
+
+    private static void ConfirmAction(string controlId, string title, bool yes)
+    {
+        var control = Control(controlId);
         var invoke = (InvokePattern)control.GetCurrentPattern(InvokePattern.Pattern);
         var task = Task.Run(() => invoke.Invoke());
         AutomationElement dialog;
-        try { dialog = WaitForWindow(_app!.Id, "确认永久删除", TimeSpan.FromSeconds(15)); }
+        try { dialog = WaitForWindow(_app!.Id, title, TimeSpan.FromSeconds(15)); }
         catch
         {
-            Console.Error.WriteLine("Delete Invoke task status: " + task.Status);
+            Console.Error.WriteLine($"{controlId} Invoke task status: {task.Status}");
             if (task.IsFaulted) Console.Error.WriteLine(task.Exception);
             foreach (var top in AutomationElement.RootElement.FindAll(TreeScope.Children,
                 new PropertyCondition(AutomationElement.ProcessIdProperty, _app!.Id)).Cast<AutomationElement>())
@@ -182,11 +220,10 @@ internal static class Program
         if (!yes)
         {
             var focused = AutomationElement.FocusedElement;
-            Assert(focused.Current.AutomationId == "7", "Confirmation defaults to No");
+            Assert(focused.Current.AutomationId == "7", $"{title} defaults to No");
         }
         ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-        if (!task.Wait(10000)) throw new Exception("Delete invocation did not return.");
-        WaitUntil(() => Control("Scan").Current.IsEnabled, "delete completes");
+        if (!task.Wait(10000)) throw new Exception($"{controlId} invocation did not return.");
     }
 
     private static void SetText(string id, string value) =>
@@ -202,8 +239,10 @@ internal static class Program
         else throw new Exception($"Control {id} is not invokable.");
     }
 
-    private static AutomationElement Control(string id) => _window!.FindFirst(TreeScope.Descendants,
-        new PropertyCondition(AutomationElement.AutomationIdProperty, id)) ?? throw new Exception("Control missing: " + id);
+    private static AutomationElement? FindControl(string id) => _window!.FindFirst(TreeScope.Descendants,
+        new PropertyCondition(AutomationElement.AutomationIdProperty, id));
+
+    private static AutomationElement Control(string id) => FindControl(id) ?? throw new Exception("Control missing: " + id);
 
     private static AutomationElement WaitForWindow(int processId, string nameContains, TimeSpan timeout)
     {

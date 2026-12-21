@@ -8,10 +8,11 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using WinKit.Desktop.Services;
 using WinKit.Desktop.Shell;
+using WinKit.Desktop.Tools.BluetoothAudio;
 
 namespace WinKit.Desktop.Testing;
 
-// Explicit scan-only UI test entry. This is deliberately not a delete automation channel.
+// Explicit UI smoke entry: files are only scanned and Bluetooth uses a simulated store.
 internal static class UiSmokeRunner
 {
     public static async Task<int> RunAsync(MainWindow window, ShellViewModel shell, string fixtureRoot, string outputDirectory)
@@ -74,10 +75,23 @@ internal static class UiSmokeRunner
             shell.Theme.IsDark = false;
             await CaptureAsync(window, Path.Combine(outputDirectory, "nul-cleanup-minimum.png"));
 
+            shell.Navigate("bluetooth-audio");
+            await SettleAsync(window);
+            var audioView = shell.CurrentView;
+            var audio = audioView?.DataContext as BluetoothAudioViewModel;
+            if (audio is not null) await audio.ActiveWork;
+            var bluetoothReadOnly = audio is { IsAdministrator: false, StatusTitle: "蓝牙绝对音量已禁用", BackupValue: "无备份" } &&
+                audio.RefreshCommand.CanExecute(null) && !audio.DisableCommand.CanExecute(null) && !audio.RestoreCommand.CanExecute(null);
+            await CaptureAsync(window, Path.Combine(outputDirectory, "bluetooth-audio-minimum.png"));
+            shell.Theme.IsDark = true;
+            await CaptureAsync(window, Path.Combine(outputDirectory, "bluetooth-audio-dark-minimum.png"));
+            var bluetoothThemeAppliedLive = audioView is not null && audioView == shell.CurrentView && window.Background != lightBackground;
+
             var errors = listener.Messages;
             var passed = vm.LastScan is { WasCancelled: false } && !vm.IsBusy && defaultSelected == 0 &&
                 afterSelectAll == expectedSelectable && afterClearSelection == 0 && activityCreated && settingsCreated && errors.Count == 0 &&
-                paletteKeysMatch && lightContrast && darkContrast && themeAppliedLive && themePreservesResults && themePersisted;
+                paletteKeysMatch && lightContrast && darkContrast && themeAppliedLive && themePreservesResults && themePersisted &&
+                bluetoothReadOnly && bluetoothThemeAppliedLive;
             var state = new
             {
                 Passed = passed,
@@ -93,6 +107,7 @@ internal static class UiSmokeRunner
                 Files = vm.Files.Select(row => new { row.FullPath, row.SizeText, row.Status, row.IsSelected, row.CanSelect }),
                 PaletteKeysMatch = paletteKeysMatch, LightContrastReadable = lightContrast, DarkContrastReadable = darkContrast,
                 ThemeAppliedLive = themeAppliedLive, ThemePreservesResults = themePreservesResults, ThemePersisted = themePersisted,
+                BluetoothReadOnly = bluetoothReadOnly, BluetoothThemeAppliedLive = bluetoothThemeAppliedLive,
                 BindingErrors = errors
             };
             await File.WriteAllTextAsync(Path.Combine(outputDirectory, "smoke-state.json"), JsonSerializer.Serialize(state, new JsonSerializerOptions { WriteIndented = true }));

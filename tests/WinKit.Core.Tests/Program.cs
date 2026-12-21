@@ -36,6 +36,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Read handles even with delete sharing fail exclusive deletion", SharedReader),
     ("Ordinary case-insensitive root input stays usable", RootCasing),
 };
+tests = tests.Concat(AbsoluteVolumeTests.GetTests()).ToArray();
 var passed = 0;
 var skipped = 0;
 foreach (var test in tests)

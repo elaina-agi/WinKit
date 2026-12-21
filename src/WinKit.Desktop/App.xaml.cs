@@ -1,10 +1,13 @@
 using System.IO;
+using System.Security.Principal;
 using System.Windows;
+using WinKit.Core.BluetoothAudio;
 using WinKit.Core.NulCleanup;
 using WinKit.Desktop.Pages;
 using WinKit.Desktop.Services;
 using WinKit.Desktop.Shell;
 using WinKit.Desktop.Testing;
+using WinKit.Desktop.Tools.BluetoothAudio;
 using WinKit.Desktop.Tools.NulCleanup;
 
 namespace WinKit.Desktop;
@@ -15,7 +18,8 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        var smoke = e.Args.Length > 0 && e.Args[0] == "--ui-smoke";
+        var smoke = e.Args is ["--ui-smoke", ..];
+        var desktopTest = e.Args is ["--test-data-directory", _];
         string? smokeOutput = null;
         try
         {
@@ -26,13 +30,13 @@ public partial class App : Application
                 smokeOutput = Path.GetFullPath(e.Args[2]);
                 dataDirectory = Path.Combine(smokeOutput, "isolated-app-data");
             }
-            else if (e.Args.Length > 0)
+            else if (desktopTest)
             {
-                if (e.Args.Length != 2 || e.Args[0] != "--test-data-directory")
-                    throw new ArgumentException("支持参数：--test-data-directory <隔离数据目录>，或 --ui-smoke <测试文件夹> <输出文件夹>。");
-                // Override persistence only: no automatic scans and no bypass of confirmation.
+                // Override persistence and the Bluetooth registry store; NUL deletion still requires confirmation.
                 dataDirectory = Path.GetFullPath(e.Args[1]);
             }
+            else if (e.Args.Length > 0)
+                throw new ArgumentException("支持参数：--test-data-directory <隔离数据目录>，或 --ui-smoke <测试文件夹> <输出文件夹>。");
             else dataDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinKit");
 
             var settings = new SettingsStore(dataDirectory);
@@ -41,7 +45,12 @@ public partial class App : Application
             var journal = new OperationJournal(dataDirectory);
             IDesktopDialogs dialogs = smoke ? new ScanOnlyTestDialogs() : new DesktopDialogs();
             var cleanup = new NulCleanupViewModel(new NulCleanupService(), dialogs, settings, journal);
-            var registry = new ToolRegistry(cleanup);
+            var isAdmin = desktopTest || (!smoke && IsRunningAsAdministrator());
+            var audioService = smoke || desktopTest
+                ? new AbsoluteVolumeService(new TestAbsoluteVolumeStore(smoke ? AbsoluteVolumeSetting.Disabled : AbsoluteVolumeSetting.NotConfigured))
+                : AbsoluteVolumeService.CreateForWindows();
+            var bluetoothAudio = new BluetoothAudioViewModel(audioService, dialogs, journal, isAdministrator: isAdmin);
+            var registry = new ToolRegistry(cleanup, bluetoothAudio);
             var shell = new ShellViewModel(registry, cleanup, new ActivityViewModel(journal, dialogs), new SettingsViewModel(settings, dialogs, journal, theme), theme);
             var window = new MainWindow { DataContext = shell };
             MainWindow = window;
@@ -70,6 +79,19 @@ public partial class App : Application
             }
             else MessageBox.Show($"WinKit 启动失败：\n{exception.Message}", "WinKit", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
+        }
+    }
+
+    private static bool IsRunningAsAdministrator()
+    {
+        try
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+        }
+        catch (Exception error) when (error is System.Security.SecurityException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 }
