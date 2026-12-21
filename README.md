@@ -91,7 +91,7 @@
 ```
 
 - EXE 输出：`artifacts/publish/win-x64/WinKit.exe`
-- 绿色版：`artifacts/release/WinKit-0.1.1-win-x64.zip`，包含 EXE、中文使用说明和 SHA256。
+- 绿色版：`artifacts/release/WinKit-0.2.0-win-x64.zip`，包含 EXE、中文使用说明和 SHA256。
 - 生成物、SDK、bin/obj 不提交到 Git。
 
 自包含运行时使 EXE 体积明显大于纯业务代码。首次启动可能将原生运行时组件解压到 .NET 本地缓存。“单文件交付”不表示运行期间不创建配置、日志或缓存。当前未做代码签名，Windows 可能提示未知发布者。

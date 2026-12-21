@@ -1,4 +1,4 @@
-WinKit 0.1.1 — Windows 工具箱
+WinKit 0.2.0 — Windows 工具箱
 =========================
 
 系统：Windows 10/11 x64。
