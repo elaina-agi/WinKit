@@ -119,6 +119,7 @@ internal static class Program
             Assert(!Control("DeleteSelected").Current.IsEnabled, "Tool state survives navigation");
             CheckBluetoothAudio();
             CheckMemoryCleanup();
+            CheckDiskCleanup();
 
             ((WindowPattern)_window.GetCurrentPattern(WindowPattern.Pattern)).Close();
             Assert(_app.WaitForExit(10000), "Window closes cleanly");
@@ -134,7 +135,7 @@ internal static class Program
             Assert(GetToggles(Control("Results")).Length == 0 && !Control("DeleteSelected").Current.IsEnabled, "Restart restores theme only, not scan or selection");
             ((WindowPattern)_window.GetCurrentPattern(WindowPattern.Pattern)).Close();
             Assert(_app.WaitForExit(10000) && _app.ExitCode == 0, "Restarted application closes cleanly");
-            Console.WriteLine($"PASS: {_assertions} desktop assertions; real NUL deletion, isolated Bluetooth and Memory Cleanup flows.");
+            Console.WriteLine($"PASS: {_assertions} desktop assertions; real NUL deletion, isolated Bluetooth, Memory and Disk Cleanup flows.");
             return 0;
         }
         catch (Exception ex)
@@ -250,6 +251,62 @@ internal static class Program
 
     private static bool MemoryNoticeContains(string text) =>
         FindControl("MemoryNotice")?.Current.Name.Contains(text, StringComparison.Ordinal) == true;
+
+    private static void CheckDiskCleanup()
+    {
+        Invoke("NavDiskCleanup");
+        WaitUntil(() => FindControl("DiskCacheHeadline")?.Current.Name.Contains("已扫描 7 个安全分类", StringComparison.Ordinal) == true,
+            "Disk cache scan loads on first entry");
+        Assert(!Control("DiskCleanSelectedCaches").Current.IsEnabled, "Disk cache cleanup initially disabled");
+        Assert(GetToggles(Control("DiskCacheItems")).All(x => ((TogglePattern)x.GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState == ToggleState.Off),
+            "Disk cache rows are initially unchecked");
+
+        Invoke("DiskSelectAllCaches");
+        WaitUntil(() => FindControl("DiskCacheSelectionSummary")?.Current.Name.Contains("已选 7 项", StringComparison.Ordinal) == true
+            && Control("DiskCleanSelectedCaches").Current.IsEnabled, "Select all enables disk cache cleanup");
+        ConfirmAction("DiskCleanSelectedCaches", "确认清理所选磁盘缓存", yes: false);
+        WaitUntil(() => FindControl("DiskCacheNotice")?.Current.Name.Contains("已取消磁盘缓存清理", StringComparison.Ordinal) == true,
+            "Cancelling cache cleanup leaves categories intact");
+
+        Invoke("DiskClearCaches");
+        WaitUntil(() => !Control("DiskCleanSelectedCaches").Current.IsEnabled, "Clearing cache selection disables cleanup");
+        var cacheToggles = GetToggles(Control("DiskCacheItems"));
+        ((TogglePattern)cacheToggles[0].GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        WaitUntil(() => Control("DiskCleanSelectedCaches").Current.IsEnabled, "Single cache category selection enables cleanup");
+        ConfirmAction("DiskCleanSelectedCaches", "确认清理所选磁盘缓存", yes: true);
+        WaitUntil(() => FindControl("DiskCacheNotice")?.Current.Name.Contains("缓存清理完成", StringComparison.Ordinal) == true
+            && !Control("DiskCleanSelectedCaches").Current.IsEnabled, "Confirmed cache cleanup completes");
+
+        Invoke("DiskTabSpace");
+        Invoke("DiskAnalyze");
+        WaitUntil(() => FindControl("DiskSpaceHeadline")?.Current.Name.Contains("分析完成", StringComparison.Ordinal) == true,
+            "Disk space analysis completes");
+        var largeGrid = Control("DiskLargeFileItems");
+        WaitUntil(() => GetToggles(largeGrid).Length == 4, "Space analysis exposes 4 large files");
+        Assert(GetToggles(largeGrid).All(x => ((TogglePattern)x.GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState == ToggleState.Off),
+            "Large files are initially unchecked");
+        Assert(!Control("DiskRecycleSelected").Current.IsEnabled, "Recycle action disabled before selection");
+
+        Invoke("DiskSelectAllLargeFiles");
+        WaitUntil(() => Control("DiskRecycleSelected").Current.IsEnabled, "Selecting large files enables recycle action");
+        ConfirmAction("DiskRecycleSelected", "确认移入回收站", yes: false);
+        WaitUntil(() => FindControl("DiskSpaceNotice")?.Current.Name.Contains("已取消移入回收站", StringComparison.Ordinal) == true,
+            "Cancelling recycle leaves large files untouched");
+
+        Invoke("DiskClearLargeFiles");
+        WaitUntil(() => !Control("DiskRecycleSelected").Current.IsEnabled, "Clearing large file selection disables recycle");
+        var fileToggles = GetToggles(Control("DiskLargeFileItems"));
+        ((TogglePattern)fileToggles[0].GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        WaitUntil(() => Control("DiskRecycleSelected").Current.IsEnabled, "Single large file selection enables recycle");
+        ConfirmAction("DiskRecycleSelected", "确认移入回收站", yes: true);
+        WaitUntil(() => FindControl("DiskSpaceNotice")?.Current.Name.Contains("移入回收站", StringComparison.Ordinal) == true
+            && !Control("DiskRecycleSelected").Current.IsEnabled, "Confirmed recycle move completes");
+
+        Invoke("NavSettings");
+        Invoke("NavDiskCleanup");
+        WaitUntil(() => FindControl("DiskSpaceNotice")?.Current.Name.Contains("移入回收站", StringComparison.Ordinal) == true,
+            "Disk cleanup mode and analysis results survive navigation");
+    }
 
     private static void ConfirmDelete(bool yes)
     {

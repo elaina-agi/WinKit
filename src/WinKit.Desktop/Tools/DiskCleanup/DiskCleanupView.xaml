@@ -1,0 +1,490 @@
+<UserControl x:Class="WinKit.Desktop.Tools.DiskCleanup.DiskCleanupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource TextBrush}"
+             Loaded="OnLoaded">
+    <UserControl.Resources>
+        <Style x:Key="ModeTabButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="13,7"/>
+            <Setter Property="MinHeight" Value="34"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="28,18,28,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,14,0">
+                <TextBlock Text="磁盘空间清理" Style="{StaticResource PageTitle}"/>
+                <TextBlock Text="清理可重建缓存，或按目录与大文件定位占用；绝不跟随重解析点。"
+                           Style="{StaticResource MutedText}" Margin="0,5,0,0"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="安全缓存清理" Command="{Binding SwitchToCacheModeCommand}"
+                        AutomationProperties.AutomationId="DiskTabCache">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource ModeTabButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCacheMode}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource NavSelectedBrush}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource NavSelectedTextBrush}"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Content="空间占用分析" Command="{Binding SwitchToSpaceModeCommand}" Margin="8,0,0,0"
+                        AutomationProperties.AutomationId="DiskTabSpace">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource ModeTabButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSpaceMode}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource NavSelectedBrush}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource NavSelectedTextBrush}"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <ItemsControl Grid.Row="1" ItemsSource="{Binding Drives}" Margin="0,0,0,10">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Button Command="{Binding SelectCommand}" ToolTip="{Binding TooltipText}"
+                            Padding="11,6" MinHeight="34" Margin="0,0,8,4">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding SpaceText}" Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
+                        </StackPanel>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Mode 1: Safe Cache Cleanup -->
+        <Grid Grid.Row="2" Visibility="{Binding IsCacheMode, Converter={StaticResource BoolVisibility}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Border Style="{StaticResource Card}" Padding="14,12" Margin="0,0,0,12">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="{Binding CacheHeadline}" FontWeight="SemiBold" FontSize="15"
+                                       AutomationProperties.AutomationId="DiskCacheHeadline"/>
+                            <TextBlock Text="{Binding CacheDetail}" Style="{StaticResource MutedText}" FontSize="12" Margin="0,3,0,0"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="重新扫描" Command="{Binding ScanCachesCommand}" VerticalAlignment="Top"
+                                Padding="13,6" MinHeight="32" AutomationProperties.AutomationId="DiskScanCaches"/>
+                        <Button Grid.Column="2" Content="查看路径与受限项" Command="{Binding ShowCacheIssuesCommand}" VerticalAlignment="Top"
+                                Margin="8,0,0,0" Padding="11,6" MinHeight="32" AutomationProperties.AutomationId="DiskCacheIssues"/>
+                    </Grid>
+                    <TextBlock Text="{Binding CachePermissionHint}" Style="{StaticResource MutedText}" FontSize="12" Margin="0,8,0,0"
+                               AutomationProperties.AutomationId="DiskCachePermissions"/>
+                    <Border Visibility="{Binding HasCacheNotice, Converter={StaticResource BoolVisibility}}"
+                            Background="{DynamicResource NoticeBackgroundBrush}" BorderBrush="{DynamicResource NoticeBorderBrush}"
+                            BorderThickness="1" CornerRadius="7" Padding="11,8" Margin="0,8,0,0">
+                        <TextBlock Text="{Binding CacheNotice}" Foreground="{DynamicResource NoticeTextBrush}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="DiskCacheNotice"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Row="1" Style="{StaticResource Card}" ClipToBounds="True">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Grid Margin="14,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="安全缓存分类（悬停每行可查看具体路径与清理影响）" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Content="打开所选目录" Command="{Binding OpenCategoryLocationCommand}"
+                                Padding="10,5" MinHeight="30" AutomationProperties.AutomationId="DiskOpenCategory"/>
+                    </Grid>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding CacheCategories}" SelectedItem="{Binding ActiveCategory}"
+                              IsReadOnly="True" Margin="1,0,1,1" AutomationProperties.AutomationId="DiskCacheItems">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="选择" Width="56" CanUserSort="False">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  HorizontalAlignment="Center" AutomationProperties.Name="{Binding Title}">
+                                            <CheckBox.Style>
+                                                <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                                                    <Setter Property="IsEnabled" Value="True"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding CanSelect}" Value="False">
+                                                            <Setter Property="IsEnabled" Value="False"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding DataContext.IsBusy, RelativeSource={RelativeSource AncestorType=DataGrid}}" Value="True">
+                                                            <Setter Property="IsEnabled" Value="False"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </CheckBox.Style>
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="清理项" Width="*" MinWidth="170" SortMemberPath="Title">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Title}" ToolTip="{Binding DetailTooltip}"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="10,0"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="类别" Width="96" SortMemberPath="Group">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Group}" Foreground="{DynamicResource MutedBrush}"
+                                                   VerticalAlignment="Center" Margin="10,0"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="项目数" Width="88" SortMemberPath="ItemCount">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding ItemCountText}" Foreground="{DynamicResource MutedBrush}"
+                                                   VerticalAlignment="Center" Margin="10,0"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="可释放空间" Width="106" SortMemberPath="TotalBytes">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding SizeText}" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" Margin="10,0"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="状态" Width="166" SortMemberPath="Status">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Status}" ToolTip="{Binding StatusDetail}"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="10,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding StatusTone}" Value="Success">
+                                                            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding StatusTone}" Value="Danger">
+                                                            <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="2" Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,12,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Content="全选可清理" Command="{Binding SelectAllCachesCommand}" Padding="13,7" MinHeight="34"
+                                AutomationProperties.AutomationId="DiskSelectAllCaches"/>
+                        <Button Grid.Column="1" Content="取消全选" Command="{Binding ClearCacheSelectionCommand}" Padding="13,7" MinHeight="34" Margin="8,0,0,0"
+                                AutomationProperties.AutomationId="DiskClearCaches"/>
+                        <TextBlock Grid.Column="2" Text="{Binding CacheSelectionSummary}" ToolTip="{Binding CacheSelectionSummary}"
+                                   VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource MutedBrush}"
+                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                   AutomationProperties.AutomationId="DiskCacheSelectionSummary"/>
+                    </Grid>
+                    <TextBlock Text="默认不勾选；缓存清理不经过回收站，占用/只读文件自动跳过，不修改注册表或用户文档。"
+                               Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,6,0,0"/>
+                </StackPanel>
+                <Button Grid.Column="1" Content="清理所选缓存" Command="{Binding CleanSelectedCachesCommand}"
+                        Style="{StaticResource DangerButton}" VerticalAlignment="Top" MinWidth="122"
+                        AutomationProperties.AutomationId="DiskCleanSelectedCaches"/>
+            </Grid>
+        </Grid>
+
+        <!-- Mode 2: Space Analysis & Large Files -->
+        <Grid Grid.Row="2" Visibility="{Binding IsSpaceMode, Converter={StaticResource BoolVisibility}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Border Style="{StaticResource Card}" Padding="14,12" Margin="0,0,0,12">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox Text="{Binding SpaceRootPath, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsIdle}"
+                                 MinHeight="34" Padding="10,6" ToolTip="{Binding SpaceRootPath}"
+                                 HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap"
+                                 AutomationProperties.AutomationId="DiskSpacePath" AutomationProperties.Name="空间分析路径"/>
+                        <Button Grid.Column="1" Content="浏览…" Command="{Binding BrowseSpaceRootCommand}" Margin="8,0,0,0" Padding="12,6" MinHeight="34"
+                                AutomationProperties.AutomationId="DiskBrowse"/>
+                        <Button Grid.Column="2" Content="上级目录" Command="{Binding GoUpLevelCommand}" Margin="6,0,0,0" Padding="11,6" MinHeight="34"
+                                AutomationProperties.AutomationId="DiskUpLevel"/>
+                        <Button Grid.Column="3" Content="开始分析" Command="{Binding AnalyzeSpaceCommand}" Style="{StaticResource PrimaryButton}"
+                                Margin="8,0,0,0" Padding="14,6" MinHeight="34" AutomationProperties.AutomationId="DiskAnalyze"/>
+                        <Button Grid.Column="4" Content="取消" Command="{Binding CancelCommand}" Margin="6,0,0,0" Padding="11,6" MinHeight="34"
+                                AutomationProperties.AutomationId="DiskCancel"/>
+                    </Grid>
+                    <Grid Margin="0,9,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="{Binding SpaceHeadline}" FontWeight="SemiBold" FontSize="14"
+                                       AutomationProperties.AutomationId="DiskSpaceHeadline"/>
+                            <TextBlock Text="{Binding SpaceDetail}" Style="{StaticResource MutedText}" FontSize="12" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="查看受限项" Command="{Binding ShowSpaceIssuesCommand}" VerticalAlignment="Center"
+                                Padding="10,5" MinHeight="30" AutomationProperties.AutomationId="DiskSpaceIssues"/>
+                    </Grid>
+                    <ProgressBar IsIndeterminate="True" Height="3" Margin="0,8,0,0"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolVisibility}}"/>
+                    <TextBlock Text="{Binding CurrentScanDirectory}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                               FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"
+                               Visibility="{Binding IsBusy, Converter={StaticResource BoolVisibility}}"/>
+                    <Border Visibility="{Binding HasSpaceNotice, Converter={StaticResource BoolVisibility}}"
+                            Background="{DynamicResource NoticeBackgroundBrush}" BorderBrush="{DynamicResource NoticeBorderBrush}"
+                            BorderThickness="1" CornerRadius="7" Padding="11,8" Margin="0,8,0,0">
+                        <TextBlock Text="{Binding SpaceNotice}" Foreground="{DynamicResource NoticeTextBrush}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="DiskSpaceNotice"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.0*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="1.25*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Left: Subfolders breakdown -->
+                <Border Grid.Column="0" Style="{StaticResource Card}" ClipToBounds="True">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Grid Margin="12,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="目录占用排行" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Content="深入分析" Command="{Binding DrillDownFolderCommand}"
+                                    Padding="9,4" MinHeight="28" AutomationProperties.AutomationId="DiskDrillDown"/>
+                            <Button Grid.Column="2" Content="打开位置" Command="{Binding OpenSelectedFolderCommand}"
+                                    Margin="6,0,0,0" Padding="9,4" MinHeight="28" AutomationProperties.AutomationId="DiskOpenFolder"/>
+                        </Grid>
+                        <DataGrid Grid.Row="1" ItemsSource="{Binding Subfolders}" SelectedItem="{Binding ActiveFolder}"
+                                  IsReadOnly="True" Margin="1,0,1,1" MouseDoubleClick="OnFolderDoubleClick"
+                                  AutomationProperties.AutomationId="DiskFolderItems">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="目录" Width="*" MinWidth="110" SortMemberPath="Name">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Name}" ToolTip="{Binding DetailTooltip}"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="8,0"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="占比" Width="62" SortMemberPath="SharePercent">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding ShareText}" Foreground="{DynamicResource MutedBrush}"
+                                                       VerticalAlignment="Center" Margin="6,0"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="体积" Width="88" SortMemberPath="TotalBytes">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding SizeText}" FontWeight="SemiBold"
+                                                       VerticalAlignment="Center" Margin="8,0"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Grid.Row="1" Text="点击顶部磁盘或「开始分析」查看目录占比" Style="{StaticResource MutedText}"
+                                   VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Margin="16"
+                                   Visibility="{Binding IsFoldersEmpty, Converter={StaticResource BoolVisibility}}"/>
+                    </Grid>
+                </Border>
+
+                <!-- Right: Top Large Files -->
+                <Border Grid.Column="2" Style="{StaticResource Card}" ClipToBounds="True">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Grid Margin="12,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Top 大文件（最多 200 项）" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Content="打开位置" Command="{Binding OpenLargeFileFolderCommand}"
+                                    Padding="9,4" MinHeight="28" AutomationProperties.AutomationId="DiskOpenFileFolder"/>
+                            <Button Grid.Column="2" Content="复制路径" Command="{Binding CopyLargeFilePathCommand}"
+                                    Margin="6,0,0,0" Padding="9,4" MinHeight="28" AutomationProperties.AutomationId="DiskCopyFilePath"/>
+                        </Grid>
+                        <DataGrid Grid.Row="1" ItemsSource="{Binding LargeFiles}" SelectedItem="{Binding ActiveLargeFile}"
+                                  IsReadOnly="True" Margin="1,0,1,1" AutomationProperties.AutomationId="DiskLargeFileItems">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="选择" Width="48" CanUserSort="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                      HorizontalAlignment="Center" AutomationProperties.Name="{Binding Name}">
+                                                <CheckBox.Style>
+                                                    <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                                                        <Setter Property="IsEnabled" Value="True"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding CanSelect}" Value="False">
+                                                                <Setter Property="IsEnabled" Value="False"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding DataContext.IsBusy, RelativeSource={RelativeSource AncestorType=DataGrid}}" Value="True">
+                                                                <Setter Property="IsEnabled" Value="False"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </CheckBox.Style>
+                                            </CheckBox>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="文件名" Width="*" MinWidth="120" SortMemberPath="Name">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Name}" ToolTip="{Binding DetailTooltip}"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="8,0"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="大小" Width="86" SortMemberPath="SizeBytes">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding SizeText}" FontWeight="SemiBold"
+                                                       VerticalAlignment="Center" Margin="8,0"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="状态" Width="104" SortMemberPath="Status">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Status}" ToolTip="{Binding StatusDetail}"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="6,0">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding StatusTone}" Value="Success">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding StatusTone}" Value="Danger">
+                                                                <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Grid.Row="1" Text="分析完成后大文件会显示在这里，默认不勾选" Style="{StaticResource MutedText}"
+                                   VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Margin="16"
+                                   Visibility="{Binding IsLargeFilesEmpty, Converter={StaticResource BoolVisibility}}"/>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <Grid Grid.Row="2" Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,12,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Content="全选大文件" Command="{Binding SelectAllLargeFilesCommand}" Padding="13,7" MinHeight="34"
+                                AutomationProperties.AutomationId="DiskSelectAllLargeFiles"/>
+                        <Button Grid.Column="1" Content="取消全选" Command="{Binding ClearLargeFileSelectionCommand}" Padding="13,7" MinHeight="34" Margin="8,0,0,0"
+                                AutomationProperties.AutomationId="DiskClearLargeFiles"/>
+                        <TextBlock Grid.Column="2" Text="{Binding SpaceSelectionSummary}" ToolTip="{Binding SpaceSelectionSummary}"
+                                   VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource MutedBrush}"
+                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                   AutomationProperties.AutomationId="DiskSpaceSelectionSummary"/>
+                    </Grid>
+                    <TextBlock Text="默认不勾选；勾选大文件后将移入回收站（可还原），绝不静默降级为永久删除。"
+                               Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,6,0,0"/>
+                </StackPanel>
+                <Button Grid.Column="1" Content="移入回收站" Command="{Binding RecycleSelectedFilesCommand}"
+                        Style="{StaticResource PrimaryButton}" VerticalAlignment="Top" MinWidth="118"
+                        AutomationProperties.AutomationId="DiskRecycleSelected"/>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>
