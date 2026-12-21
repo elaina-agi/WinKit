@@ -20,7 +20,7 @@ public sealed class DiskCleanupViewModel : ObservableObject, IBackgroundWork
     private bool _isCacheMode = true;
     private bool _suppressSelectionUpdates;
     private string _cacheNotice = string.Empty;
-    private string _spaceRootPath = @"C:\";
+    private string _spaceRootPath = ResolveDefaultSpaceRoot();
     private string _spaceHeadline = "选择一个磁盘或目录进行空间分析";
     private string _spaceDetail = "按子目录汇总真实体积并列出 Top 大文件；不跟随符号链接或目录联接。";
     private string _currentScanDirectory = string.Empty;
@@ -584,11 +584,26 @@ public sealed class DiskCleanupViewModel : ObservableObject, IBackgroundWork
     {
         Drives.Clear();
         foreach (var drive in drives) Drives.Add(new DriveChipItem(drive, OnDriveChipSelected));
-        if (string.IsNullOrWhiteSpace(_spaceRootPath) && drives.Count > 0)
+        if (drives.Count == 0) return;
+        var needsDefault = string.IsNullOrWhiteSpace(_spaceRootPath)
+            || (_spaceRootPath.Length <= 3 && !drives.Any(d => string.Equals(d.RootPath, _spaceRootPath, StringComparison.OrdinalIgnoreCase)));
+        if (needsDefault)
         {
             _spaceRootPath = drives[0].RootPath;
             OnPropertyChanged(nameof(SpaceRootPath));
         }
+    }
+
+    private static string ResolveDefaultSpaceRoot()
+    {
+        try
+        {
+            var root = Path.GetPathRoot(Environment.SystemDirectory);
+            if (!string.IsNullOrWhiteSpace(root) && root.Length >= 3 && char.IsAsciiLetter(root[0]) && root[1] == ':' && root[2] == '\\')
+                return char.ToUpperInvariant(root[0]) + @":\";
+        }
+        catch { /* Fall back to C:\ when system directory cannot be queried. */ }
+        return @"C:\";
     }
 
     private void ReplaceCacheCategories(IReadOnlyList<DiskCleanupCategoryScan> categories)

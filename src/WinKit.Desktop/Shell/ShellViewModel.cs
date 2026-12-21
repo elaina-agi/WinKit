@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Windows.Controls;
 using WinKit.Desktop.Infrastructure;
 using WinKit.Desktop.Pages;
@@ -43,6 +44,22 @@ public sealed class ShellViewModel : ObservableObject
     public string CurrentTitle { get => _currentTitle; private set => SetProperty(ref _currentTitle, value); }
 
     public ThemeService Theme { get; }
+    public string AppVersion { get; } = ResolveAppVersion();
+    public string FooterText => $"本地运行 · 安全优先   v{AppVersion}";
+
+    private static string ResolveAppVersion()
+    {
+        var assembly = typeof(ShellViewModel).Assembly;
+        var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(informational))
+        {
+            var plusIndex = informational.IndexOf('+');
+            var clean = plusIndex > 0 ? informational[..plusIndex] : informational;
+            if (!string.IsNullOrWhiteSpace(clean)) return clean;
+        }
+        var version = assembly.GetName().Version;
+        return version is null ? "0.0.0" : $"{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
+    }
     public ShellViewModel(ToolRegistry registry, NulCleanupViewModel nulCleanup, ActivityViewModel activity, SettingsViewModel settings, ThemeService theme)
     {
         NulCleanup = nulCleanup;

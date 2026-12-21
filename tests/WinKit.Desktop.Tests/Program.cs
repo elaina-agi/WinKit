@@ -49,6 +49,9 @@ internal static class Program
             _app = Process.Start(start) ?? throw new Exception("Could not start app.");
             _window = WaitForWindow(_app.Id, "WinKit", TimeSpan.FromSeconds(40));
             Console.WriteLine("App window found.");
+            var expectedVersion = FileVersionInfo.GetVersionInfo(Path.GetFullPath(args[0])).ProductVersion?.Split('+')[0];
+            Assert(!string.IsNullOrWhiteSpace(expectedVersion) && Control("AppFooterVersion").Current.Name.Contains("v" + expectedVersion, StringComparison.Ordinal),
+                "Sidebar footer version matches executable assembly version");
             Assert(Control("ToggleTheme").Current.Name == "切换夜间", "First launch defaults to light");
             Invoke("ToggleTheme");
             WaitUntil(() => Control("ToggleTheme").Current.Name == "切换浅色", "header switches to dark immediately");
