@@ -15,7 +15,10 @@ public sealed class NavigationItem : ObservableObject
     public required Func<UserControl> CreateView { get; init; }
     public RelayCommand NavigateCommand { get; set; } = null!;
     public bool IsSelected { get => _isSelected; set => SetProperty(ref _isSelected, value); }
-    public string AutomationId => Id switch { "nul-cleanup" => "NavNulCleanup", "activity" => "NavActivity", "settings" => "NavSettings", _ => "NavTool_" + Id };
+    public string AutomationId => Id switch
+    {
+        "nul-cleanup" => "NavNulCleanup", "bluetooth-audio" => "NavBluetoothAudio", "activity" => "NavActivity", "settings" => "NavSettings", _ => "NavTool_" + Id
+    };
 }
 
 public sealed record NavigationGroup(string Category, IReadOnlyList<NavigationItem> Items);

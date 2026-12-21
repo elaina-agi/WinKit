@@ -19,7 +19,7 @@ public partial class MainWindow : Window
         if (_closing) return;
         _closing = true;
         IsEnabled = false;
-        Title = "WinKit · 正在取消任务，请稍候";
+        Title = "WinKit · 正在结束任务，请稍候";
         try { await shell.CancelAndWaitAsync(); }
         finally { _allowClose = true; Close(); }
     }
