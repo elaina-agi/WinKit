@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using WinKit.Desktop.Services;
 using WinKit.Desktop.Shell;
 using WinKit.Desktop.Tools.BluetoothAudio;
+using WinKit.Desktop.Tools.Memory;
 
 namespace WinKit.Desktop.Testing;
 
@@ -87,11 +88,33 @@ internal static class UiSmokeRunner
             await CaptureAsync(window, Path.Combine(outputDirectory, "bluetooth-audio-dark-minimum.png"));
             var bluetoothThemeAppliedLive = audioView is not null && audioView == shell.CurrentView && window.Background != lightBackground;
 
+            shell.Theme.IsDark = false;
+            shell.Navigate("memory-cleanup");
+            await SettleAsync(window);
+            var memoryView = shell.CurrentView;
+            var memory = memoryView?.DataContext as MemoryCleanupViewModel;
+            if (memory is not null) await memory.ActiveWork;
+            await SettleAsync(window);
+            var memoryDefaultSelected = memory?.SelectedRowCount ?? -1;
+            var memoryActionableGroups = memory?.Rows.Count(row => row.CanSelect) ?? -1;
+            memory?.SelectAll();
+            var memoryAfterSelectAll = memory?.SelectedRowCount ?? -1;
+            memory?.ClearSelection();
+            var memoryAfterClear = memory?.SelectedRowCount ?? -1;
+            var memoryReadOnly = memory is { IsAdministrator: false, HasSnapshot: true, GroupByApplication: true } &&
+                memoryDefaultSelected == 0 && memoryActionableGroups == 2 && memoryAfterSelectAll == 2 && memoryAfterClear == 0 &&
+                memory.RefreshCommand.CanExecute(null) && !memory.PurgeStandbyCommand.CanExecute(null) &&
+                !memory.TrimSelectedCommand.CanExecute(null) && !memory.TerminateSelectedCommand.CanExecute(null);
+            await CaptureAsync(window, Path.Combine(outputDirectory, "memory-cleanup-minimum.png"));
+            shell.Theme.IsDark = true;
+            await CaptureAsync(window, Path.Combine(outputDirectory, "memory-cleanup-dark-minimum.png"));
+            var memoryThemeAppliedLive = memoryView is not null && memoryView == shell.CurrentView && window.Background != lightBackground;
+
             var errors = listener.Messages;
             var passed = vm.LastScan is { WasCancelled: false } && !vm.IsBusy && defaultSelected == 0 &&
                 afterSelectAll == expectedSelectable && afterClearSelection == 0 && activityCreated && settingsCreated && errors.Count == 0 &&
                 paletteKeysMatch && lightContrast && darkContrast && themeAppliedLive && themePreservesResults && themePersisted &&
-                bluetoothReadOnly && bluetoothThemeAppliedLive;
+                bluetoothReadOnly && bluetoothThemeAppliedLive && memoryReadOnly && memoryThemeAppliedLive;
             var state = new
             {
                 Passed = passed,
@@ -108,6 +131,7 @@ internal static class UiSmokeRunner
                 PaletteKeysMatch = paletteKeysMatch, LightContrastReadable = lightContrast, DarkContrastReadable = darkContrast,
                 ThemeAppliedLive = themeAppliedLive, ThemePreservesResults = themePreservesResults, ThemePersisted = themePersisted,
                 BluetoothReadOnly = bluetoothReadOnly, BluetoothThemeAppliedLive = bluetoothThemeAppliedLive,
+                MemoryReadOnly = memoryReadOnly, MemoryThemeAppliedLive = memoryThemeAppliedLive,
                 BindingErrors = errors
             };
             await File.WriteAllTextAsync(Path.Combine(outputDirectory, "smoke-state.json"), JsonSerializer.Serialize(state, new JsonSerializerOptions { WriteIndented = true }));

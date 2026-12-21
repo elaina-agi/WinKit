@@ -118,6 +118,7 @@ internal static class Program
             Invoke("NavNulCleanup");
             Assert(!Control("DeleteSelected").Current.IsEnabled, "Tool state survives navigation");
             CheckBluetoothAudio();
+            CheckMemoryCleanup();
 
             ((WindowPattern)_window.GetCurrentPattern(WindowPattern.Pattern)).Close();
             Assert(_app.WaitForExit(10000), "Window closes cleanly");
@@ -133,7 +134,7 @@ internal static class Program
             Assert(GetToggles(Control("Results")).Length == 0 && !Control("DeleteSelected").Current.IsEnabled, "Restart restores theme only, not scan or selection");
             ((WindowPattern)_window.GetCurrentPattern(WindowPattern.Pattern)).Close();
             Assert(_app.WaitForExit(10000) && _app.ExitCode == 0, "Restarted application closes cleanly");
-            Console.WriteLine($"PASS: {_assertions} desktop assertions; real NUL deletion and isolated Bluetooth flows.");
+            Console.WriteLine($"PASS: {_assertions} desktop assertions; real NUL deletion, isolated Bluetooth and Memory Cleanup flows.");
             return 0;
         }
         catch (Exception ex)
@@ -189,6 +190,66 @@ internal static class Program
     private static bool BluetoothStatusIs(string status) => FindControl("BluetoothStatus")?.Current.Name == status;
     private static bool BluetoothOperationContains(string text) =>
         FindControl("BluetoothOperation")?.Current.Name.Contains(text, StringComparison.Ordinal) == true;
+
+    private static void CheckMemoryCleanup()
+    {
+        Invoke("NavMemoryCleanup");
+        WaitUntil(() => FindControl("MemoryHeadline")?.Current.Name.Contains("物理内存已用", StringComparison.Ordinal) == true,
+            "Memory snapshot loads on first entry");
+        var grid = Control("MemoryItems");
+        WaitUntil(() => GetToggles(grid).Length == 2, "Memory default grouped view exposes only 2 actionable app groups");
+        Assert(GetToggles(grid).All(x => ((TogglePattern)x.GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState == ToggleState.Off),
+            "Memory rows are initially unchecked");
+        Assert(!Control("MemoryTrimSelected").Current.IsEnabled && !Control("MemoryTerminateSelected").Current.IsEnabled,
+            "Memory actions remain disabled before selection");
+        Assert(Control("MemoryPurgeStandby").Current.IsEnabled, "Simulated admin mode enables standby purge");
+
+        // Switch between per-process and grouped views, plus actionable-only filter and search.
+        ((TogglePattern)Control("MemoryGroupMode").GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        WaitUntil(() => FindControl("MemorySelectionSummary")?.Current.Name.Contains("共 8 项", StringComparison.Ordinal) == true,
+            "Per-process view displays all 8 processes");
+        ((TogglePattern)Control("MemoryOnlyActionable").GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        WaitUntil(() => GetToggles(Control("MemoryItems")).Length == 5, "Actionable-only filter shows 5 user processes");
+        ((TogglePattern)Control("MemoryOnlyActionable").GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        ((TogglePattern)Control("MemoryGroupMode").GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        WaitUntil(() => GetToggles(Control("MemoryItems")).Length == 2, "Grouped view restores 2 actionable app groups");
+
+        SetText("MemorySearch", "Code");
+        WaitUntil(() => GetToggles(Control("MemoryItems")).Length == 1, "Search narrows actionable groups to Code");
+        Invoke("MemoryClearSearch");
+        WaitUntil(() => GetToggles(Control("MemoryItems")).Length == 2, "Clearing search restores actionable groups");
+
+        Invoke("MemorySelectAll");
+        WaitUntil(() => Control("MemoryTrimSelected").Current.IsEnabled && Control("MemoryTerminateSelected").Current.IsEnabled,
+            "Selecting actionable apps enables trim and terminate");
+
+        ConfirmAction("MemoryTrimSelected", "确认释放所选工作集", yes: false);
+        WaitUntil(() => MemoryNoticeContains("已取消工作集裁剪"), "Cancelling working set trim preserves selection");
+        ConfirmAction("MemoryTrimSelected", "确认释放所选工作集", yes: true);
+        WaitUntil(() => MemoryNoticeContains("工作集裁剪完成") && !Control("MemoryTrimSelected").Current.IsEnabled,
+            "Confirmed working set trim completes and clears selection");
+
+        ConfirmAction("MemoryPurgeStandby", "确认清理系统备用缓存", yes: false);
+        WaitUntil(() => MemoryNoticeContains("已取消清理系统备用缓存"), "Cancelling standby purge leaves cache untouched");
+        ConfirmAction("MemoryPurgeStandby", "确认清理系统备用缓存", yes: true);
+        WaitUntil(() => MemoryNoticeContains("已清理系统备用缓存"), "Confirmed standby purge reports real available memory delta");
+
+        var toggles = GetToggles(Control("MemoryItems"));
+        ((TogglePattern)toggles[0].GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        WaitUntil(() => Control("MemoryTerminateSelected").Current.IsEnabled, "Single app selection enables terminate");
+        ConfirmAction("MemoryTerminateSelected", "确认结束所选进程", yes: false);
+        WaitUntil(() => MemoryNoticeContains("已取消结束进程"), "Cancelling process termination makes no change");
+        ConfirmAction("MemoryTerminateSelected", "确认结束所选进程", yes: true);
+        WaitUntil(() => MemoryNoticeContains("结束进程完成") && !Control("MemoryTerminateSelected").Current.IsEnabled,
+            "Confirmed process termination completes and disables terminated row");
+
+        Invoke("NavSettings");
+        Invoke("NavMemoryCleanup");
+        WaitUntil(() => MemoryNoticeContains("结束进程完成"), "Memory snapshot and result notice survive navigation");
+    }
+
+    private static bool MemoryNoticeContains(string text) =>
+        FindControl("MemoryNotice")?.Current.Name.Contains(text, StringComparison.Ordinal) == true;
 
     private static void ConfirmDelete(bool yes)
     {

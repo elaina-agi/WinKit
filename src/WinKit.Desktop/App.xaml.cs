@@ -2,12 +2,14 @@ using System.IO;
 using System.Security.Principal;
 using System.Windows;
 using WinKit.Core.BluetoothAudio;
+using WinKit.Core.Memory;
 using WinKit.Core.NulCleanup;
 using WinKit.Desktop.Pages;
 using WinKit.Desktop.Services;
 using WinKit.Desktop.Shell;
 using WinKit.Desktop.Testing;
 using WinKit.Desktop.Tools.BluetoothAudio;
+using WinKit.Desktop.Tools.Memory;
 using WinKit.Desktop.Tools.NulCleanup;
 
 namespace WinKit.Desktop;
@@ -50,7 +52,11 @@ public partial class App : Application
                 ? new AbsoluteVolumeService(new TestAbsoluteVolumeStore(smoke ? AbsoluteVolumeSetting.Disabled : AbsoluteVolumeSetting.NotConfigured))
                 : AbsoluteVolumeService.CreateForWindows();
             var bluetoothAudio = new BluetoothAudioViewModel(audioService, dialogs, journal, isAdministrator: isAdmin);
-            var registry = new ToolRegistry(cleanup, bluetoothAudio);
+            var memoryService = smoke || desktopTest
+                ? new MemoryCleanupService(new TestMemoryBackend(allowStandbyPurge: desktopTest))
+                : MemoryCleanupService.CreateForWindows();
+            var memoryCleanup = new MemoryCleanupViewModel(memoryService, dialogs, journal, isAdministrator: isAdmin);
+            var registry = new ToolRegistry(cleanup, bluetoothAudio, memoryCleanup);
             var shell = new ShellViewModel(registry, cleanup, new ActivityViewModel(journal, dialogs), new SettingsViewModel(settings, dialogs, journal, theme), theme);
             var window = new MainWindow { DataContext = shell };
             MainWindow = window;
