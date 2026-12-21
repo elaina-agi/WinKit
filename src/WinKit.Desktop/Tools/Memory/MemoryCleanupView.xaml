@@ -1,0 +1,266 @@
+<UserControl x:Class="WinKit.Desktop.Tools.Memory.MemoryCleanupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource TextBrush}"
+             Loaded="OnLoaded">
+    <Grid Margin="28,18,28,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="0,0,0,12">
+            <TextBlock Text="内存诊断与清理" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="按应用汇总内存占用，手动刷新不乱跳；可裁剪后台工作集、结束普通进程或清理备用缓存。"
+                       Style="{StaticResource MutedText}" Margin="0,5,0,0"/>
+        </StackPanel>
+
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="14,13" Margin="0,0,0,12">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,14,0">
+                        <TextBlock Text="{Binding HeadlineTitle}" FontWeight="SemiBold" FontSize="15"
+                                   AutomationProperties.AutomationId="MemoryHeadline"/>
+                        <TextBlock Text="{Binding HeadlineDetail}" Style="{StaticResource MutedText}" FontSize="12" Margin="0,3,0,0"
+                                   AutomationProperties.AutomationId="MemoryDetail"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="刷新快照" Command="{Binding RefreshCommand}" VerticalAlignment="Top"
+                            Padding="13,6" MinHeight="32" AutomationProperties.AutomationId="MemoryRefresh"/>
+                    <Button Grid.Column="2" Content="清理系统备用缓存" Command="{Binding PurgeStandbyCommand}" VerticalAlignment="Top"
+                            Margin="8,0,0,0" Padding="13,6" MinHeight="32" AutomationProperties.AutomationId="MemoryPurgeStandby"
+                            ToolTip="仅管理员模式可用；只清理 Windows 备用文件缓存，不关闭程序"/>
+                </Grid>
+
+                <ProgressBar Value="{Binding MemoryLoadPercent, Mode=OneWay}" Maximum="100" Height="4" Margin="0,9,0,9"/>
+
+                <UniformGrid Columns="4">
+                    <Border Background="{DynamicResource HeaderBrush}" CornerRadius="7" Padding="10,7" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="物理已用" Style="{StaticResource MutedText}" FontSize="11"/>
+                            <TextBlock Text="{Binding PhysicalUsedText}" FontWeight="SemiBold" FontSize="15" Margin="0,2,0,0"/>
+                            <TextBlock Text="{Binding PhysicalUsedSubText}" Style="{StaticResource MutedText}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{DynamicResource HeaderBrush}" CornerRadius="7" Padding="10,7" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="可用物理" Style="{StaticResource MutedText}" FontSize="11"/>
+                            <TextBlock Text="{Binding AvailablePhysicalText}" FontWeight="SemiBold" FontSize="15" Margin="0,2,0,0"/>
+                            <TextBlock Text="{Binding AvailablePhysicalSubText}" Style="{StaticResource MutedText}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{DynamicResource HeaderBrush}" CornerRadius="7" Padding="10,7" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="{Binding CacheLabel}" Style="{StaticResource MutedText}" FontSize="11"/>
+                            <TextBlock Text="{Binding CacheValueText}" FontWeight="SemiBold" FontSize="15" Margin="0,2,0,0"/>
+                            <TextBlock Text="{Binding CacheSubText}" Style="{StaticResource MutedText}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{DynamicResource HeaderBrush}" CornerRadius="7" Padding="10,7">
+                        <StackPanel>
+                            <TextBlock Text="已提交 / 上限" Style="{StaticResource MutedText}" FontSize="11"/>
+                            <TextBlock Text="{Binding CommitValueText}" FontWeight="SemiBold" FontSize="15" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                            <TextBlock Text="{Binding CommitSubText}" Style="{StaticResource MutedText}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <TextBlock Text="{Binding PermissionHint}" Style="{StaticResource MutedText}" FontSize="12" Margin="0,8,0,0"
+                           AutomationProperties.AutomationId="MemoryPermissions"/>
+
+                <Border Visibility="{Binding HasNotice, Converter={StaticResource BoolVisibility}}"
+                        Background="{DynamicResource NoticeBackgroundBrush}" BorderBrush="{DynamicResource NoticeBorderBrush}"
+                        BorderThickness="1" CornerRadius="7" Padding="11,8" Margin="0,8,0,0">
+                    <TextBlock Text="{Binding Notice}" Foreground="{DynamicResource NoticeTextBrush}" TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="MemoryNotice"/>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource Card}" ClipToBounds="True">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Grid Margin="14,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <WrapPanel VerticalAlignment="Center">
+                        <CheckBox Content="按应用聚合" IsChecked="{Binding GroupByApplication, Mode=TwoWay}"
+                                  IsEnabled="{Binding IsIdle}" Margin="0,0,16,0"
+                                  AutomationProperties.AutomationId="MemoryGroupMode"
+                                  ToolTip="将同一应用的多进程汇总为一行，避免列表分散跳动"/>
+                        <CheckBox Content="仅看可清理" IsChecked="{Binding OnlyActionable, Mode=TwoWay}"
+                                  IsEnabled="{Binding IsIdle}" Margin="0,0,16,0"
+                                  AutomationProperties.AutomationId="MemoryOnlyActionable"
+                                  ToolTip="隐藏系统内核、Session 0、桌面安全与 WinKit 自身进程"/>
+                    </WrapPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Grid Width="176">
+                            <TextBox x:Name="SearchBox" MinHeight="32" Padding="9,5"
+                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                     IsEnabled="{Binding IsIdle}"
+                                     AutomationProperties.AutomationId="MemorySearch"
+                                     AutomationProperties.Name="搜索应用名、路径或 PID"
+                                     ToolTip="按应用名、进程路径或 PID 筛选"/>
+                            <TextBlock Text="搜索应用 / PID…" Foreground="{DynamicResource MutedBrush}" FontSize="12"
+                                       Margin="11,0,8,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <Button Content="清空" Command="{Binding ClearSearchCommand}" Margin="6,0,0,0" Padding="10,5" MinHeight="32"
+                                AutomationProperties.AutomationId="MemoryClearSearch"/>
+                        <Button Content="打开位置" Command="{Binding OpenLocationCommand}" Margin="8,0,0,0" Padding="10,5" MinHeight="32"
+                                AutomationProperties.AutomationId="MemoryOpenLocation"/>
+                        <Button Content="复制详情" Command="{Binding CopyDetailsCommand}" Margin="6,0,0,0" Padding="10,5" MinHeight="32"
+                                AutomationProperties.AutomationId="MemoryCopyDetails"/>
+                    </StackPanel>
+                </Grid>
+
+                <DataGrid Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding ActiveRow}"
+                          IsReadOnly="True" Margin="1,0,1,1" AutomationProperties.AutomationId="MemoryItems">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="选择" Width="58" CanUserSort="False">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              HorizontalAlignment="Center" AutomationProperties.Name="{Binding DisplayName}">
+                                        <CheckBox.Style>
+                                            <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                                                <Setter Property="IsEnabled" Value="True"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CanSelect}" Value="False">
+                                                        <Setter Property="IsEnabled" Value="False"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding DataContext.IsBusy, RelativeSource={RelativeSource AncestorType=DataGrid}}" Value="True">
+                                                        <Setter Property="IsEnabled" Value="False"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </CheckBox.Style>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <DataGridTemplateColumn Header="应用 / 进程" Width="*" MinWidth="170" SortMemberPath="DisplayName">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding DisplayName}" ToolTip="{Binding DetailSummary}"
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="10,0"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <DataGridTemplateColumn Header="范围" Width="92" SortMemberPath="ProcessCount">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding ScopeText}" ToolTip="{Binding DetailSummary}"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" Margin="10,0"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <DataGridTemplateColumn Header="专用工作集" Width="110" SortMemberPath="PrivateWorkingSetBytes">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding PrivateWorkingSetText}" FontWeight="SemiBold"
+                                               VerticalAlignment="Center" Margin="10,0"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <DataGridTemplateColumn Header="已提交" Width="104" SortMemberPath="PrivateCommitBytes">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding PrivateCommitText}" Foreground="{DynamicResource MutedBrush}"
+                                               VerticalAlignment="Center" Margin="10,0"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <DataGridTemplateColumn Header="状态" Width="148" SortMemberPath="Status">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Status}" ToolTip="{Binding StatusDetail}"
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="10,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding StatusTone}" Value="Success">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding StatusTone}" Value="Danger">
+                                                        <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"
+                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolVisibility}}" Margin="30">
+                    <TextBlock Text="没有匹配的进程" FontWeight="SemiBold" FontSize="16" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="请尝试清空搜索词、关闭筛选或点击「刷新快照」。" Style="{StaticResource MutedText}" Margin="0,8,0,0" TextAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="3" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,12,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Button Content="全选可操作" Command="{Binding SelectAllCommand}" Padding="13,7" MinHeight="34"
+                            AutomationProperties.AutomationId="MemorySelectAll"/>
+                    <Button Grid.Column="1" Content="取消全选" Command="{Binding ClearSelectionCommand}" Padding="13,7" MinHeight="34" Margin="8,0,0,0"
+                            AutomationProperties.AutomationId="MemoryClearSelection"/>
+                    <TextBlock Grid.Column="2" Text="{Binding SelectionSummary}" ToolTip="{Binding SelectionSummary}"
+                               VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource MutedBrush}"
+                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                               AutomationProperties.AutomationId="MemorySelectionSummary"/>
+                </Grid>
+                <TextBlock Text="默认不勾选；系统关键进程、Session 0 与 WinKit 自身自动受保护，操作前会二次确认。"
+                           Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,7,0,0"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                <Button Content="释放所选工作集" Command="{Binding TrimSelectedCommand}" Style="{StaticResource PrimaryButton}"
+                        Padding="14,9" AutomationProperties.AutomationId="MemoryTrimSelected"/>
+                <Button Content="结束所选进程" Command="{Binding TerminateSelectedCommand}" Style="{StaticResource DangerButton}"
+                        Margin="9,0,0,0" Padding="14,9" AutomationProperties.AutomationId="MemoryTerminateSelected"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -12,7 +12,9 @@ public interface IDesktopDialogs
     string? BrowseFolder(string currentPath);
     bool ConfirmPermanentDelete(int count, string rootPath);
     bool ConfirmRegistryChange(string title, string message);
+    bool ConfirmAction(string title, string message);
     void ShowMessage(string title, string message);
+    void ShowTextReport(string title, string text);
     void ShowScanIssues(IReadOnlyList<ScanIssue> issues, int skippedReparsePoints, bool cancelled);
     bool CopyText(string text);
     void OpenDirectory(string directory);
@@ -37,14 +39,15 @@ public sealed class DesktopDialogs : IDesktopDialogs
         MessageBox.Show(Owner!, message, title, MessageBoxButton.YesNo, MessageBoxImage.Warning,
             MessageBoxResult.No) == MessageBoxResult.Yes;
 
+    public bool ConfirmAction(string title, string message) =>
+        MessageBox.Show(Owner!, message, title, MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            MessageBoxResult.No) == MessageBoxResult.Yes;
+
     public void ShowMessage(string title, string message) =>
         MessageBox.Show(Owner!, message, title, MessageBoxButton.OK, MessageBoxImage.Information);
 
-    public void ShowScanIssues(IReadOnlyList<ScanIssue> issues, int skippedReparsePoints, bool cancelled)
+    public void ShowTextReport(string title, string text)
     {
-        var text = $"扫描状态：{(cancelled ? "已取消（结果不完整）" : issues.Count > 0 ? "不完整（部分路径未能检查）" : "完成")}\n" +
-            $"主动跳过的重解析点：{skippedReparsePoints} 个（链接、目录联接等不跟随）。\n\n" +
-            (issues.Count == 0 ? "没有报告扫描错误。" : string.Join("\n\n", issues.Select(issue => $"路径：{issue.Path}\n原因：{issue.Message}")));
         var content = new TextBox
         {
             Text = text, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap,
@@ -53,13 +56,21 @@ public sealed class DesktopDialogs : IDesktopDialogs
         };
         var window = new Window
         {
-            Title = "扫描问题与跳过项", Owner = Owner, Width = 780, Height = 480, MinWidth = 460, MinHeight = 280,
+            Title = title, Owner = Owner, Width = 780, Height = 480, MinWidth = 460, MinHeight = 280,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = content,
             FontFamily = (System.Windows.Media.FontFamily)Application.Current.FindResource("UiFont"), FontSize = 13
         };
         window.SetResourceReference(Window.BackgroundProperty, "CanvasBrush");
         (Application.Current as App)?.Theme?.AttachWindow(window);
         window.ShowDialog();
+    }
+
+    public void ShowScanIssues(IReadOnlyList<ScanIssue> issues, int skippedReparsePoints, bool cancelled)
+    {
+        var text = $"扫描状态：{(cancelled ? "已取消（结果不完整）" : issues.Count > 0 ? "不完整（部分路径未能检查）" : "完成")}\n" +
+            $"主动跳过的重解析点：{skippedReparsePoints} 个（链接、目录联接等不跟随）。\n\n" +
+            (issues.Count == 0 ? "没有报告扫描错误。" : string.Join("\n\n", issues.Select(issue => $"路径：{issue.Path}\n原因：{issue.Message}")));
+        ShowTextReport("扫描问题与跳过项", text);
     }
 
     public bool CopyText(string text)

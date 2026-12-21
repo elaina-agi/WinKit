@@ -17,7 +17,7 @@ public sealed class NavigationItem : ObservableObject
     public bool IsSelected { get => _isSelected; set => SetProperty(ref _isSelected, value); }
     public string AutomationId => Id switch
     {
-        "nul-cleanup" => "NavNulCleanup", "bluetooth-audio" => "NavBluetoothAudio", "activity" => "NavActivity", "settings" => "NavSettings", _ => "NavTool_" + Id
+        "nul-cleanup" => "NavNulCleanup", "bluetooth-audio" => "NavBluetoothAudio", "memory-cleanup" => "NavMemoryCleanup", "activity" => "NavActivity", "settings" => "NavSettings", _ => "NavTool_" + Id
     };
 }
 

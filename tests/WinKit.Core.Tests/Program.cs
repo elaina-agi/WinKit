@@ -6,6 +6,15 @@ if (!OperatingSystem.IsWindows())
     Console.Error.WriteLine("These native integration tests require Windows.");
     return 2;
 }
+if (args is ["--memory-sleep-worker"])
+{
+    // Benign owned child process used exclusively by MemoryCleanupTests.
+    var buffer = new byte[8 * 1024 * 1024];
+    for (var i = 0; i < buffer.Length; i += 4096) buffer[i] = 1;
+    await Task.Delay(TimeSpan.FromSeconds(30));
+    GC.KeepAlive(buffer);
+    return 0;
+}
 
 var tests = new (string Name, Func<Task> Run)[]
 {
@@ -36,7 +45,9 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Read handles even with delete sharing fail exclusive deletion", SharedReader),
     ("Ordinary case-insensitive root input stays usable", RootCasing),
 };
-tests = tests.Concat(AbsoluteVolumeTests.GetTests()).ToArray();
+tests = tests.Concat(AbsoluteVolumeTests.GetTests())
+    .Concat(MemoryCleanupTests.GetTests())
+    .ToArray();
 var passed = 0;
 var skipped = 0;
 foreach (var test in tests)
