@@ -47,6 +47,7 @@ var tests = new (string Name, Func<Task> Run)[]
 };
 tests = tests.Concat(AbsoluteVolumeTests.GetTests())
     .Concat(MemoryCleanupTests.GetTests())
+    .Concat(DiskCleanupTests.GetTests())
     .ToArray();
 var passed = 0;
 var skipped = 0;

@@ -2,6 +2,7 @@ using System.IO;
 using System.Security.Principal;
 using System.Windows;
 using WinKit.Core.BluetoothAudio;
+using WinKit.Core.DiskCleanup;
 using WinKit.Core.Memory;
 using WinKit.Core.NulCleanup;
 using WinKit.Desktop.Pages;
@@ -9,6 +10,7 @@ using WinKit.Desktop.Services;
 using WinKit.Desktop.Shell;
 using WinKit.Desktop.Testing;
 using WinKit.Desktop.Tools.BluetoothAudio;
+using WinKit.Desktop.Tools.DiskCleanup;
 using WinKit.Desktop.Tools.Memory;
 using WinKit.Desktop.Tools.NulCleanup;
 
@@ -56,7 +58,11 @@ public partial class App : Application
                 ? new MemoryCleanupService(new TestMemoryBackend(allowStandbyPurge: desktopTest))
                 : MemoryCleanupService.CreateForWindows();
             var memoryCleanup = new MemoryCleanupViewModel(memoryService, dialogs, journal, isAdministrator: isAdmin);
-            var registry = new ToolRegistry(cleanup, bluetoothAudio, memoryCleanup);
+            var diskService = smoke || desktopTest
+                ? new DiskCleanupService(new TestDiskCleanupBackend())
+                : DiskCleanupService.CreateForWindows();
+            var diskCleanup = new DiskCleanupViewModel(diskService, dialogs, journal, isAdministrator: isAdmin);
+            var registry = new ToolRegistry(cleanup, diskCleanup, bluetoothAudio, memoryCleanup);
             var shell = new ShellViewModel(registry, cleanup, new ActivityViewModel(journal, dialogs), new SettingsViewModel(settings, dialogs, journal, theme), theme);
             var window = new MainWindow { DataContext = shell };
             MainWindow = window;

@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using WinKit.Desktop.Services;
 using WinKit.Desktop.Shell;
 using WinKit.Desktop.Tools.BluetoothAudio;
+using WinKit.Desktop.Tools.DiskCleanup;
 using WinKit.Desktop.Tools.Memory;
 
 namespace WinKit.Desktop.Testing;
@@ -110,11 +111,44 @@ internal static class UiSmokeRunner
             await CaptureAsync(window, Path.Combine(outputDirectory, "memory-cleanup-dark-minimum.png"));
             var memoryThemeAppliedLive = memoryView is not null && memoryView == shell.CurrentView && window.Background != lightBackground;
 
+            shell.Theme.IsDark = false;
+            shell.Navigate("disk-cleanup");
+            await SettleAsync(window);
+            var diskView = shell.CurrentView;
+            var disk = diskView?.DataContext as DiskCleanupViewModel;
+            if (disk is not null) await disk.ActiveWork;
+            await SettleAsync(window);
+            var diskDefaultCacheSelected = disk?.SelectedCacheCount ?? -1;
+            disk?.SelectAllCaches();
+            var diskActionableCacheSelected = disk?.SelectedCacheCount ?? -1;
+            disk?.ClearCacheSelection();
+            await CaptureAsync(window, Path.Combine(outputDirectory, "disk-cleanup-cache-minimum.png"));
+            shell.Theme.IsDark = true;
+            await CaptureAsync(window, Path.Combine(outputDirectory, "disk-cleanup-cache-dark-minimum.png"));
+
+            shell.Theme.IsDark = false;
+            if (disk is not null)
+            {
+                disk.IsCacheMode = false;
+                await disk.AnalyzeSpaceAsync(@"C:\");
+            }
+            await SettleAsync(window);
+            await CaptureAsync(window, Path.Combine(outputDirectory, "disk-cleanup-space-minimum.png"));
+            shell.Theme.IsDark = true;
+            await CaptureAsync(window, Path.Combine(outputDirectory, "disk-cleanup-space-dark-minimum.png"));
+            var diskReadOnly = disk is { IsAdministrator: false, HasCacheScan: true, HasSpaceAnalysis: true } &&
+                disk.CacheCategories.Count == 7 && diskDefaultCacheSelected == 0 && diskActionableCacheSelected == 5 &&
+                disk.SelectedCacheCount == 0 && disk.Subfolders.Count == 3 && disk.LargeFiles.Count == 4 &&
+                disk.SelectedLargeFileCount == 0 && !disk.CleanSelectedCachesCommand.CanExecute(null) &&
+                !disk.RecycleSelectedFilesCommand.CanExecute(null);
+            var diskThemeAppliedLive = diskView is not null && diskView == shell.CurrentView && window.Background != lightBackground;
+
             var errors = listener.Messages;
             var passed = vm.LastScan is { WasCancelled: false } && !vm.IsBusy && defaultSelected == 0 &&
                 afterSelectAll == expectedSelectable && afterClearSelection == 0 && activityCreated && settingsCreated && errors.Count == 0 &&
                 paletteKeysMatch && lightContrast && darkContrast && themeAppliedLive && themePreservesResults && themePersisted &&
-                bluetoothReadOnly && bluetoothThemeAppliedLive && memoryReadOnly && memoryThemeAppliedLive;
+                bluetoothReadOnly && bluetoothThemeAppliedLive && memoryReadOnly && memoryThemeAppliedLive &&
+                diskReadOnly && diskThemeAppliedLive;
             var state = new
             {
                 Passed = passed,
@@ -132,6 +166,7 @@ internal static class UiSmokeRunner
                 ThemeAppliedLive = themeAppliedLive, ThemePreservesResults = themePreservesResults, ThemePersisted = themePersisted,
                 BluetoothReadOnly = bluetoothReadOnly, BluetoothThemeAppliedLive = bluetoothThemeAppliedLive,
                 MemoryReadOnly = memoryReadOnly, MemoryThemeAppliedLive = memoryThemeAppliedLive,
+                DiskReadOnly = diskReadOnly, DiskThemeAppliedLive = diskThemeAppliedLive,
                 BindingErrors = errors
             };
             await File.WriteAllTextAsync(Path.Combine(outputDirectory, "smoke-state.json"), JsonSerializer.Serialize(state, new JsonSerializerOptions { WriteIndented = true }));
